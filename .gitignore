@@ -1,0 +1,20 @@
+@'
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+*.log
+npm-debug.log*
+.DS_Store
+*.pem
+*.key
+.vercel/
+'@ | Set-Content -Path .gitignore
+# Generated Prisma client
+src/generated/prisma/
+
+# Backup schema
+prisma/schema.backup.prisma
