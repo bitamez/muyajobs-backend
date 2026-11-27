@@ -1,9 +1,13 @@
+
 import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { createSupabaseClient } from "../../config/supabase.js";
 import { AppError } from "../../utils/AppError.js";
 
-// Format database profile for API responses.
+// ============================================
+// FORMAT USER
+// ============================================
+
 function formatUser(profile) {
   return {
     id: profile.id,
@@ -19,7 +23,10 @@ function formatUser(profile) {
   };
 }
 
-// Find a profile using its Supabase Auth user ID.
+// ============================================
+// FIND PROFILE
+// ============================================
+
 async function findProfile(userId) {
   return prisma.profiles.findUnique({
     where: { id: userId }
@@ -39,9 +46,9 @@ export async function registerUser(data) {
     options: {
       emailRedirectTo: `${env.FRONTEND_URL}/auth/verify-email`,
       data: {
-      full_name: data.fullName.trim()
+        full_name: data.fullName.trim()
       }
-   }
+    }
   });
 
   if (error) {
@@ -58,7 +65,6 @@ export async function registerUser(data) {
     );
   }
 
-  // The database trigger creates muya.profiles from auth.users.
   const profile = await findProfile(result.user.id);
 
   if (!profile) {
@@ -97,7 +103,6 @@ export async function verifyEmail(tokenHash) {
     );
   }
 
-  // The auth.users update trigger synchronizes email_verified.
   const profile = await findProfile(data.user.id);
 
   if (!profile) {
@@ -117,6 +122,84 @@ export async function verifyEmail(tokenHash) {
   return {
     user: formatUser(profile),
     emailVerified: true
+  };
+}
+
+// ============================================
+// REQUEST PASSWORD RESET
+// ============================================
+
+export async function requestPasswordReset(email) {
+  const supabase = createSupabaseClient();
+
+  const { error } = await supabase.auth.resetPasswordForEmail(
+    email.toLowerCase(),
+    {
+      redirectTo: `${env.FRONTEND_URL}/auth/reset-password`
+    }
+  );
+
+  if (error) {
+    throw new AppError(
+      "Unable to process your password reset request. Please try again.",
+      400
+    );
+  }
+
+  return {
+    message:
+      "If an account exists with that email, a password recovery link will be sent."
+  };
+}
+
+// ============================================
+// RESET USER PASSWORD
+// ============================================
+
+export async function resetUserPassword(
+  accessToken,
+  refreshToken,
+  newPassword
+) {
+  const supabase = createSupabaseClient();
+
+  // Establish the recovery session.
+  const { data: sessionData, error: sessionError } =
+    await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken
+    });
+
+  if (sessionError || !sessionData.user) {
+    throw new AppError(
+      "Recovery link is invalid or expired. Please request a new one.",
+      400
+    );
+  }
+
+  // Update the user's password.
+  const { error: updateError } =
+    await supabase.auth.updateUser({
+      password: newPassword
+    });
+
+  if (updateError) {
+    throw new AppError(
+      "Unable to update your password. Please try again.",
+      400
+    );
+  }
+
+  // Revoke all active refresh-token sessions.
+  const { error: signOutError } =
+    await supabase.auth.signOut({
+      scope: "global"
+    });
+
+  return {
+    success: true,
+    sessionsRevoked: !signOutError,
+    message: "Your password has been reset successfully."
   };
 }
 

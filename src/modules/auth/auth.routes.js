@@ -1,8 +1,11 @@
-﻿import { Router } from "express";
+﻿
+import { Router } from "express";
 
 import {
   register,
   verifyEmailController,
+  forgotPassword,
+  resetPassword,
   login,
   logout,
   me
@@ -11,11 +14,14 @@ import {
 import {
   registerSchema,
   verifyEmailSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   loginSchema
 } from "./auth.validation.js";
 
 import { validate } from "../../middlewares/validate.js";
 import { authenticate } from "../../middlewares/authenticate.js";
+
 import {
   authRateLimiter,
   loginRateLimiter
@@ -28,10 +34,16 @@ import {
 
 const router = Router();
 
-// Obtain CSRF token before authentication operations.
+// ============================================
+// CSRF TOKEN
+// ============================================
+
 router.get("/csrf", generateCsrfToken);
 
-// Registration
+// ============================================
+// REGISTRATION
+// ============================================
+
 router.post(
   "/register",
   authRateLimiter,
@@ -40,7 +52,10 @@ router.post(
   register
 );
 
-// Email verification
+// ============================================
+// EMAIL VERIFICATION
+// ============================================
+
 router.post(
   "/verify-email",
   authRateLimiter,
@@ -49,7 +64,34 @@ router.post(
   verifyEmailController
 );
 
-// Login
+// ============================================
+// FORGOT PASSWORD
+// ============================================
+
+router.post(
+  "/forgot-password",
+  authRateLimiter,
+  doubleCsrfProtection,
+  validate(forgotPasswordSchema),
+  forgotPassword
+);
+
+// ============================================
+// RESET PASSWORD
+// ============================================
+
+router.post(
+  "/reset-password",
+  authRateLimiter,
+  doubleCsrfProtection,
+  validate(resetPasswordSchema),
+  resetPassword
+);
+
+// ============================================
+// LOGIN
+// ============================================
+
 router.post(
   "/login",
   loginRateLimiter,
@@ -58,7 +100,10 @@ router.post(
   login
 );
 
-// Logout
+// ============================================
+// LOGOUT
+// ============================================
+
 router.post(
   "/logout",
   doubleCsrfProtection,
@@ -66,8 +111,10 @@ router.post(
   logout
 );
 
-// Current authenticated user.
-// Pending users can access this route to check their account status.
+// ============================================
+// CURRENT USER
+// ============================================
+
 router.get(
   "/me",
   authenticate,
